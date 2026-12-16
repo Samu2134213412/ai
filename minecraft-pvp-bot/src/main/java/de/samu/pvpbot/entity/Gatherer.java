@@ -760,7 +760,7 @@ final class Gatherer {
         Step next = this.planWork();
         if ((next instanceof Descend || next instanceof StripMine) && (this.speedrun || this.autonomous) && !this.underground()
                 && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
-                && this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) / 2 < 28) {
+                && this.woodBeforeDown(12, 28)) {
             // (Plenty: tunnelling eats a stone pickaxe every few minutes, each one needs sticks - and
             // without wood down there the way back up is dug by hand.)
             // About to go down: wood for tools and sticks first (there are no trees down there).
@@ -1673,7 +1673,7 @@ final class Gatherer {
             }
         }
         int wood = kit.count(Res.STICK.match) + kit.count(Res.PLANKS.match) * 2 + kit.count(Res.LOG.match) * 8;
-        if (wood < 56 && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+        if (!this.portalBuilt && kit.count(Res.OBSIDIAN.match) < 10 && this.woodBeforeDown(8, 28) && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
                 && this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 this.bot.getBlockX(), this.bot.getBlockZ()) <= this.bot.getY() + 6.0) {
             // Up top and low on wood: some logs along before going down (sticks for new pickaxes).
@@ -2726,8 +2726,8 @@ final class Gatherer {
             // Up here among the trees: take a stock along (a whole tree, like a player), not the one
             // log this recipe needs - otherwise it climbs up from the mine for every stick.
             int wood = this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) / 2;
-            if (wood < 32) {
-                count = Math.max(count, this.kit().count(Res.LOG.match) + (32 - wood + 3) / 4);
+            if (wood < 24) {
+                count = Math.max(count, this.kit().count(Res.LOG.match) + (24 - wood + 3) / 4);
             }
         }
         if (this.kit().count(res.match) >= count || depth > 8) {
@@ -2777,6 +2777,15 @@ final class Gatherer {
         return 0;
     }
 
+    /**
+     * Too little wood (in planks) to go down with: under the minimum always; under the stock only
+     * while trees are in sight (not off searching a treeless land for them).
+     */
+    private boolean woodBeforeDown(int minimum, int stock) {
+        int wood = this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) / 2;
+        return wood < minimum || wood < stock && this.nearest(Ore.LOG) != null;
+    }
+
     /** Wood (in planks) beyond what the next pickaxe and its sticks need - that may be burnt. */
     private int spareWood() {
         int wood = this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match);
@@ -2799,6 +2808,12 @@ final class Gatherer {
         }
         if (!pick) {
             keep += 3;
+        }
+        // And sticks for the next few pickaxes: burnt as fuel, the last of the wood left it down
+        // in the mine with a broken pickaxe and the way up to dig by hand.
+        // (Deep down, where coal is rare, burning it still beats the long way up for coal or logs.)
+        if (this.bot.getY() > 0.0 || !this.underground()) {
+            keep += 6;
         }
         return Math.max(0, wood - keep);
     }

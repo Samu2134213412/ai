@@ -2362,6 +2362,12 @@ public class PvpBotEntity extends PathfinderMob {
                 out.add(Pattern.ELYTRA_LANCE);
             }
         }
+        if (out.contains(Pattern.BOW_SNIPE) && hDist > 4.0
+                && (target.getType() == EntityTypes.BLAZE || target.getType() == EntityTypes.GHAST)) {
+            // A blaze or ghast out of reach: shot from where it stands, like a player on the fortress
+            // - running after it in melee is how it went over the bridge edge into the lava sea.
+            return List.of(Pattern.BOW_SNIPE);
+        }
         long now = this.level().getGameTime();
         List<Pattern> allowed = new ArrayList<>(out);
         allowed.removeIf(p -> this.tabuUntil.getOrDefault(p, 0L) > now);
