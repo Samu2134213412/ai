@@ -3389,11 +3389,12 @@ final class Gatherer {
             this.anchor = owner != null ? owner.position() : pos;
         }
         if (this.exploreTarget == null || pos.distanceToSqr(this.exploreTarget) < 9.0
+                || pos.subtract(this.exploreTarget).horizontalDistanceSqr() < 9.0
                 || this.breaking == null && this.bot.getNavigation().isDone() && ++this.actionTicks > (this.exploreTunnel ? 2400 : 60)) {
             this.exploreTunnel = false;
             // (Not while a block is half broken: stone by hand takes 7.5 s - a new target every 3 s
             // would start over on another block every time and never get through.)
-            boolean stuck = this.exploreTarget != null && pos.distanceToSqr(this.exploreTarget) >= 9.0;
+            boolean stuck = this.exploreTarget != null && pos.subtract(this.exploreTarget).horizontalDistanceSqr() >= 9.0;
             this.actionTicks = 0;
             double angle = this.bot.getRandom().nextDouble() * Math.PI * 2.0;
             if (this.speedrun || this.autonomous) {
@@ -3408,7 +3409,7 @@ final class Gatherer {
             if (!this.speedrun && !this.autonomous && candidate.distanceTo(this.anchor) > 96.0) {
                 candidate = this.anchor.add(pos.subtract(this.anchor).scale(-0.5));
             }
-            int y = this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) candidate.x, (int) candidate.z);
+            int y = this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) candidate.x, (int) candidate.z);
             if ((this.speedrun || this.autonomous) && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
                 // Like a player looking for something: out into country it has not seen yet, keeping
                 // its direction, on dry land where it can (across water where it has to).
@@ -3416,7 +3417,7 @@ final class Gatherer {
                 for (int k = 0; k < 12; k++) {
                     double a = angle + k * (Math.PI * 2.0 / 12.0);
                     Vec3 c = pos.add(Math.cos(a) * 40.0, 0.0, Math.sin(a) * 40.0);
-                    int cy = this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) c.x, (int) c.z);
+                    int cy = this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) c.x, (int) c.z);
                     boolean dry = this.level().getFluidState(BlockPos.containing(c.x, cy - 1, c.z)).isEmpty();
                     double score = (this.seenCountry.contains(cellOf(c)) ? 0.0 : 3.0) + (dry ? 1.5 : 0.0)
                             + Math.cos(a - angle) + this.bot.getRandom().nextDouble() * 0.3;
@@ -3562,7 +3563,7 @@ final class Gatherer {
             // (Air next to lava is fine - lava under the next step gets bridged below; digging out a
             // block that holds lava back is not.)
             boolean danger = !state.getCollisionShape(level, p).isEmpty() && this.nearLava(level, p)
-                    || !level.getFluidState(p).isEmpty() || state.getDestroySpeed(level, p) < 0.0F;
+                    || !level.getFluidState(p).isEmpty() || state.getDestroySpeed(level, p) < 0.0F || this.ownPortalBlock(p);
             if (danger) {
                 // Lava, water or bedrock ahead: take another direction. Lava right behind the next
                 // block is noticed (that is where obsidian comes from).
@@ -3962,10 +3963,27 @@ final class Gatherer {
             if ((this.bot.getNavigation().isDone() || this.noProgress())
                     && !this.bot.getNavigation().moveTo(leg.x, leg.y, leg.z, 1.1)) {
                 this.digDir = Math.abs(to.x) > Math.abs(to.z) ? (to.x > 0 ? Direction.EAST : Direction.WEST) : (to.z > 0 ? Direction.SOUTH : Direction.NORTH);
+                if (to.horizontalDistance() < 8.0 && to.y < -3.0) {
+                    // Right above it (on a cliff over a cave): the staircase goes down into the rock
+                    // beside it, not out over the drop - a side with rock in front.
+                    BlockPos feet = this.bot.blockPosition();
+                    for (int k = 0; k < 4; k++) {
+                        Direction d = Direction.from2DDataValue((this.portalDigSide + k) % 4);
+                        BlockPos f = feet.relative(d);
+                        if (!level.getBlockState(f).getCollisionShape(level, f).isEmpty()
+                                || !level.getBlockState(f.below()).getCollisionShape(level, f.below()).isEmpty()) {
+                            this.digDir = d;
+                            break;
+                        }
+                    }
+                    if (this.noProgressTicks > 0 && this.noProgressTicks % 100 == 0) {
+                        this.portalDigSide++; // (that side led nowhere: the next one)
+                    }
+                }
                 if (to.y > 3.0) {
                     this.doDigUp(level);
                 } else {
-                    this.doDig(level, to.y < -3.0 && this.bot.getY() > 40.0);
+                    this.doDig(level, to.y < -3.0 && (this.bot.getY() > 40.0 || this.inNether()));
                 }
             }
             this.step = null;
@@ -4027,6 +4045,8 @@ final class Gatherer {
         }
         this.step = null;
     }
+
+    private int portalDigSide;
 
     private void doHuntMob(net.minecraft.world.entity.EntityType<?> type) {
         LivingEntity mob = this.visibleMob(type);
@@ -5655,6 +5675,18 @@ final class Gatherer {
         return false;
     }
 
+    /** Obsidian already in its own portal frame, or the mould in the frame's corners. */
+    private boolean ownPortalBlock(BlockPos pos) {
+        if (this.portalBase == null || this.portalAlong == null || pos.distManhattan(this.portalBase) > 8) {
+            return false;
+        }
+        List<BlockPos> frame = new ArrayList<>();
+        List<BlockPos> corners = new ArrayList<>();
+        this.portalShape(frame, new ArrayList<>(), corners);
+        return corners.contains(pos) && this.speedPortal
+                || frame.contains(pos) && this.level().getBlockState(pos).is(net.minecraft.world.level.block.Blocks.OBSIDIAN);
+    }
+
     /** Breaks a block the way a player would (right tool, real time). Returns true when it is gone. */
     private boolean downOwnPole;
 
@@ -5663,6 +5695,11 @@ final class Gatherer {
             // In the nether never the block it stands on: under a thin floor is the lava sea or a deep drop.
             this.stopBreaking();
             this.blacklist.add(pos.immutable());
+            return false;
+        }
+        if (this.ownPortalBlock(pos)) {
+            // Its own portal (cast obsidian, the corner mould): never dig that out again.
+            this.stopBreaking();
             return false;
         }
         BlockState state = level.getBlockState(pos);
