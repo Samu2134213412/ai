@@ -2783,7 +2783,13 @@ final class Gatherer {
      */
     private boolean woodBeforeDown(int minimum, int stock) {
         int wood = this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) / 2;
-        return wood < minimum || wood < stock && this.nearest(Ore.LOG) != null;
+        if (wood < minimum) {
+            return true;
+        }
+        // (Not when the place to go down matters - right where the eye of ender went down - and
+        // only a tree close by: it walked 100 blocks off for logs and dug down at the wrong place.)
+        BlockPos log = this.nearest(Ore.LOG);
+        return wood < stock && !this.stage2Done && log != null && log.distSqr(this.bot.blockPosition()) < 20 * 20;
     }
 
     /** Wood (in planks) beyond what the next pickaxe and its sticks need - that may be burnt. */
@@ -4085,7 +4091,9 @@ final class Gatherer {
         if (goal == null && wantRods && this.blazeSpot != null) {
             // Blazes were here a moment ago (they come from a spawner close by): back there and wait
             // a little for the next ones, like a player, instead of off through the fortress.
-            if (this.bot.tickCount - this.blazeSpotTick > 3600 || this.blazeWaitTicks > 600) {
+            // (Not standing there under fire from blazes it cannot see: then on, out of their way.)
+            boolean underFire = this.bot.tickCount - this.bot.getLastHurtByMobTimestamp() < 100 && this.bot.getHealth() < 14.0F;
+            if (this.bot.tickCount - this.blazeSpotTick > 3600 || this.blazeWaitTicks > 600 || underFire) {
                 this.blazeSpot = null;
                 this.blazeWaitTicks = 0;
             } else if (this.bot.blockPosition().distSqr(this.blazeSpot) <= 3 * 3) {
@@ -5814,6 +5822,22 @@ final class Gatherer {
                             }
                         }
                         break;
+                    }
+                }
+            }
+        }
+        if ((this.speedrun || this.autonomous) && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            // Lava glows: a lava lake across a cave is seen from much further off than an ore (still
+            // only what is in plain sight).
+            List<BlockPos> lava = this.scanning.computeIfAbsent(Ore.LAVA, k -> new ArrayList<>());
+            for (int x = -40; x <= 40; x += 2) {
+                for (int z = -40; z <= 40; z += 2) {
+                    if (Math.abs(x) <= 20 && Math.abs(z) <= 20 || lava.size() >= 64) {
+                        continue;
+                    }
+                    BlockPos p = new BlockPos(this.scanCenter.getX() + x, y, this.scanCenter.getZ() + z);
+                    if (Ore.LAVA.match.test(level.getBlockState(p)) && this.isExposed(p) && this.seesBlock(level, p)) {
+                        lava.add(p);
                     }
                 }
             }
