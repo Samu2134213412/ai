@@ -774,6 +774,15 @@ final class Gatherer {
                 next = wood;
             }
         }
+        if (next == null && (this.speedrun || this.autonomous) && !this.kit().isInfinite()
+                && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                && this.kit().count(st -> st.is(net.minecraft.tags.ItemTags.PICKAXES)) == 0
+                && this.kit().count(Res.LOG.match) + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) == 0) {
+            // No pickaxe and not a stick of wood left (nothing at all to do then, it stood there for
+            // an hour): up to the trees, like a player - and on through the country until there are some.
+            this.goalLabel = "Holz für eine neue Spitzhacke";
+            next = this.underground() ? new ClimbUp("Holz gibt es oben") : new Explore("Holz");
+        }
         if (!(next instanceof Craft) && !(next instanceof Smelt) && !(next instanceof PlaceStation) && !(next instanceof PickUpStation)) {
             // Done at the crafting table / furnaces: take them along - the furnaces first (each once
             // nothing is cooking in it any more), then the table. Never left behind.
