@@ -741,7 +741,10 @@ final class Gatherer {
                 Item spare = this.inNether() ? (ingots >= 3 ? Items.IRON_PICKAXE
                         : kit.count(Res.COBBLE.match) >= 3 ? Items.STONE_PICKAXE : Items.WOODEN_PICKAXE)
                         : pick.is(Items.DIAMOND_PICKAXE) || pick.is(Items.NETHERITE_PICKAXE) ? Items.IRON_PICKAXE
-                        : pick.is(Items.GOLDEN_PICKAXE) ? Items.STONE_PICKAXE : pick.getItem();
+                        : pick.is(Items.GOLDEN_PICKAXE) ? Items.STONE_PICKAXE
+                        // (Iron it carries beyond what flint and steel and a bucket still need: an
+                        // iron one lasts twice as long as stone - fewer trips for sticks.)
+                        : pick.is(Items.STONE_PICKAXE) && ingots >= 6 ? Items.IRON_PICKAXE : pick.getItem();
                 needs.add(0, new Need(spare, "eine Ersatz-Spitzhacke")); // (first: without one nothing else works)
             }
         }
@@ -1750,7 +1753,10 @@ final class Gatherer {
             } else if (blocks >= 32) {
                 this.stockingBlocks = false;
             }
-            if (this.stockingBlocks && this.nearest(Ore.NETHERRACK) != null) {
+            BlockPos rack = this.stockingBlocks ? this.nearest(Ore.NETHERRACK) : null;
+            // (Only netherrack right here, open to the air: walking and climbing after blocks far
+            // off in the nether is how it fell - and exploring on finds more of it anyway.)
+            if (rack != null && rack.distSqr(this.bot.blockPosition()) <= 8 * 8 && this.isExposed(rack)) {
                 this.goalLabel = "Blöcke für den Nether (" + blocks + "/32)";
                 return new Mine(Ore.NETHERRACK);
             }
@@ -1788,6 +1794,12 @@ final class Gatherer {
             }
             if (rodsNeeded > 0) {
                 if (this.visibleMob(EntityTypes.BLAZE) != null) {
+                    if (this.bot.onGround() && this.bot.getY() >= 45.0) {
+                        // Where blazes show up (near their spawner): back here when they are gone.
+                        this.blazeSpot = this.bot.blockPosition();
+                        this.blazeSpotTick = this.bot.tickCount;
+                        this.blazeWaitTicks = 0;
+                    }
                     return new HuntMob("Lohen (Lohenruten)", EntityTypes.BLAZE);
                 }
                 if (this.nearest(Ore.SPAWNER) != null || this.nearest(Ore.FORTRESS) != null) {
@@ -1987,7 +1999,40 @@ final class Gatherer {
 
     /** Diamonds and lava are deep down: dig down first, then strip-mine. */
     private Step deepStep() {
+        Step pick = this.digPickaxe();
+        if (pick != null) {
+            return pick;
+        }
         return this.bot.getY() > -50.0 ? new Descend() : new StripMine();
+    }
+
+    private boolean resolvingDigPick;
+
+    /**
+     * Digging down or tunnelling with bare hands takes forever (deepslate by hand: seconds a block):
+     * with no stone pickaxe or better left, the next one first, like a player - wood from up top if
+     * the sticks are gone.
+     */
+    private @Nullable Step digPickaxe() {
+        if (!this.speedrun && !this.autonomous || this.kit().isInfinite() || this.resolvingDigPick) {
+            return null;
+        }
+        this.resolvingDigPick = true;
+        try {
+            int ingots = this.kit().count(st -> st.is(Items.IRON_INGOT));
+            Item want = ingots >= 3 ? Items.IRON_PICKAXE : Items.STONE_PICKAXE;
+            if (this.needPickaxe(Items.STONE_PICKAXE, 0) == null) {
+                return null;
+            }
+            this.goalLabel = "eine Spitzhacke zum Graben";
+            Step s = this.resolveItem(want, 1);
+            if (s == null && want != Items.STONE_PICKAXE) {
+                s = this.resolveItem(Items.STONE_PICKAXE, 1);
+            }
+            return s;
+        } finally {
+            this.resolvingDigPick = false;
+        }
     }
 
     /** Lava for obsidian: the caves below y -55 are full of it - tunnel at that level. */
@@ -2452,6 +2497,10 @@ final class Gatherer {
     }
 
     private Step lavaStep() {
+        Step pick = this.digPickaxe();
+        if (pick != null) {
+            return pick;
+        }
         return this.bot.getY() > -55.0 ? new Descend() : new StripMine();
     }
 
@@ -3237,6 +3286,9 @@ final class Gatherer {
     private int climbHold;
     private boolean stockingBlocks;
     private int blazeEarUntil;
+    private @Nullable BlockPos blazeSpot;
+    private int blazeSpotTick;
+    private int blazeWaitTicks;
 
     private boolean underground() {
         // (Deep down, not just under an overhang or a tree: from there a player simply walks out.)
@@ -3915,6 +3967,21 @@ final class Gatherer {
                 heardGoal = true;
             }
         }
+        if (goal == null && wantRods && this.blazeSpot != null) {
+            // Blazes were here a moment ago (they come from a spawner close by): back there and wait
+            // a little for the next ones, like a player, instead of off through the fortress.
+            if (this.bot.tickCount - this.blazeSpotTick > 3600 || this.blazeWaitTicks > 600) {
+                this.blazeSpot = null;
+                this.blazeWaitTicks = 0;
+            } else if (this.bot.blockPosition().distSqr(this.blazeSpot) <= 3 * 3) {
+                this.blazeWaitTicks++;
+                this.bot.getNavigation().stop();
+                this.step = null;
+                return;
+            } else {
+                goal = this.blazeSpot;
+            }
+        }
         if (goal == null && wantRods) {
             // In the fortress: go through its halls and bridges, to parts it has not been to yet.
             this.fortressVisited.add(cellKey(this.bot.blockPosition()));
@@ -4019,6 +4086,8 @@ final class Gatherer {
                 if (level.getBlockState(goal).is(Blocks.SPAWNER)) {
                     // (A spawner stays worth it: try again in a minute, from wherever it is then.)
                     this.spawnerRetryTick = this.bot.tickCount + 1200;
+                } else if (goal.equals(this.blazeSpot)) {
+                    this.blazeSpot = null; // (no way back there)
                 } else if (heardGoal) {
                     // A blaze it only hears, behind walls with no way to it: not that one for a minute,
                     // on through the fortress instead (it kept going for the same one).
