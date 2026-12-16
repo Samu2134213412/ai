@@ -3614,6 +3614,12 @@ final class Gatherer {
                 this.step = null;
                 return;
             }
+            if (bad && this.kit().count(BRIDGE_BLOCK) < 16 && this.mineAnyStone(level)) {
+                // Out of blocks at a lava lake (the eye points straight across it, every way round
+                // led back here): some from the stone around first, then over it.
+                this.step = null;
+                return;
+            }
             if (bad) {
                 this.stopBreaking();
                 this.digDir = this.bot.getRandom().nextBoolean() ? this.digDir.getClockWise() : this.digDir.getCounterClockWise();
@@ -3901,6 +3907,15 @@ final class Gatherer {
     // --- stage 2: nether
 
     private int wantPortalTick = -1000;
+
+    /** On its way into a portal right now (a few blocks from it). */
+    boolean enteringPortal() {
+        if (this.bot.tickCount - this.wantPortalTick >= 20) {
+            return false;
+        }
+        BlockPos portal = this.inNether() ? this.netherPortal : this.overworldPortal;
+        return portal != null && portal.closerToCenterThan(this.bot.position(), 4.0);
+    }
 
     /** While playing through, portals are only taken on purpose (not by walking through one by chance). */
     boolean mayUsePortal() {

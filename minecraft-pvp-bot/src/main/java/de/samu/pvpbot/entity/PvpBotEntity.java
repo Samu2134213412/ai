@@ -751,7 +751,8 @@ public class PvpBotEntity extends PathfinderMob {
      * nothing to do it stays a step away from such edges.
      */
     private void guardLedge(ServerLevel level) {
-        if (this.isFallFlying() || this.isInWater() || !this.onGround() && this.fallDistance > 1.0) {
+        if (this.isFallFlying() || this.isInWater() || !this.onGround() && this.fallDistance > 1.0 || this.gatherer.enteringPortal()) {
+            // (Stepping into a portal on a hillside: the drop beside it held it back from every jump in.)
             this.setSneaking(false);
             return;
         }
