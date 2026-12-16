@@ -3414,12 +3414,14 @@ final class Gatherer {
                 // Like a player looking for something: out into country it has not seen yet, keeping
                 // its direction, on dry land where it can (across water where it has to).
                 double bestScore = -Double.MAX_VALUE;
+                // (Endermen never come out over the sea: looking for them, land matters most.)
+                double dryWorth = this.step instanceof Explore ex && ex.reason().startsWith("Endermen") ? 8.0 : 1.5;
                 for (int k = 0; k < 12; k++) {
                     double a = angle + k * (Math.PI * 2.0 / 12.0);
                     Vec3 c = pos.add(Math.cos(a) * 40.0, 0.0, Math.sin(a) * 40.0);
                     int cy = this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) c.x, (int) c.z);
                     boolean dry = this.level().getFluidState(BlockPos.containing(c.x, cy - 1, c.z)).isEmpty();
-                    double score = (this.seenCountry.contains(cellOf(c)) ? 0.0 : 3.0) + (dry ? 1.5 : 0.0)
+                    double score = (this.seenCountry.contains(cellOf(c)) ? 0.0 : 3.0) + (dry ? dryWorth : 0.0)
                             + Math.cos(a - angle) + this.bot.getRandom().nextDouble() * 0.3;
                     if (score > bestScore) {
                         bestScore = score;
