@@ -760,7 +760,9 @@ final class Gatherer {
         Step next = this.planWork();
         if ((next instanceof Descend || next instanceof StripMine) && (this.speedrun || this.autonomous) && !this.underground()
                 && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
-                && this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) / 2 < 12) {
+                && this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) / 2 < 28) {
+            // (Plenty: tunnelling eats a stone pickaxe every few minutes, each one needs sticks - and
+            // without wood down there the way back up is dug by hand.)
             // About to go down: wood for tools and sticks first (there are no trees down there).
             Step wood = this.resolve(Res.LOG, 1, 0);
             if (wood != null) {
@@ -1671,11 +1673,11 @@ final class Gatherer {
             }
         }
         int wood = kit.count(Res.STICK.match) + kit.count(Res.PLANKS.match) * 2 + kit.count(Res.LOG.match) * 8;
-        if (wood < 16 && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+        if (wood < 56 && this.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
                 && this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 this.bot.getBlockX(), this.bot.getBlockZ()) <= this.bot.getY() + 6.0) {
             // Up top and low on wood: some logs along before going down (sticks for new pickaxes).
-            Step s = this.resolve(Res.LOG, 3, 0);
+            Step s = this.resolve(Res.LOG, 7, 0);
             if (s != null) {
                 this.goalLabel = "Holzvorrat für unter Tage";
                 return s;
@@ -1784,11 +1786,14 @@ final class Gatherer {
             }
             if (pearlsNeeded > 0) {
                 Step barter = this.barterStep();
-                if (barter != null && (rodsNeeded <= 0 || barter instanceof Barter)) {
+                // (Given up on pearls down here - the way out it is, only a trade right in front of
+                // it still first: gold ore beside the portal flipped it between the two for minutes.)
+                boolean leaving = rodsNeeded <= 0 && this.pearlSearchTicks > 6000;
+                if (barter != null && (rodsNeeded <= 0 || barter instanceof Barter) && (!leaving || barter instanceof Barter)) {
                     return barter;
                 }
             }
-            if (rodsNeeded <= 0 && this.nearest(Ore.WARPED) == null && ++this.pearlSearchTicks > 6000) {
+            if (rodsNeeded <= 0 && (this.pearlSearchTicks > 6000 || this.nearest(Ore.WARPED) == null && ++this.pearlSearchTicks > 6000)) {
                 // No warped forest in sight after a good while: back to the overworld for them.
                 return new UsePortal(false);
             }
@@ -2721,8 +2726,8 @@ final class Gatherer {
             // Up here among the trees: take a stock along (a whole tree, like a player), not the one
             // log this recipe needs - otherwise it climbs up from the mine for every stick.
             int wood = this.kit().count(Res.LOG.match) * 4 + this.kit().count(Res.PLANKS.match) + this.kit().count(Res.STICK.match) / 2;
-            if (wood < 24) {
-                count = Math.max(count, this.kit().count(Res.LOG.match) + (24 - wood + 3) / 4);
+            if (wood < 32) {
+                count = Math.max(count, this.kit().count(Res.LOG.match) + (32 - wood + 3) / 4);
             }
         }
         if (this.kit().count(res.match) >= count || depth > 8) {
@@ -2858,8 +2863,13 @@ final class Gatherer {
                 return new Descend();
             }
             if ((ore == Ore.IRON || ore == Ore.COAL) && (this.speedrun || this.autonomous)) {
-                // Ores are underground: down the staircase and strip-mine, instead of walking the hills.
-                return this.deepStep();
+                // Ores are underground: down the staircase and strip-mine, instead of walking the hills
+                // - at the height where iron is most common (around y 16), not down at the lava.
+                Step pick = this.digPickaxe();
+                if (pick != null) {
+                    return pick;
+                }
+                return this.bot.getY() > 20.0 ? new Descend() : new StripMine();
             }
         }
         return this.nearest(ore) != null ? new Mine(ore) : new Explore(ore.label);
@@ -3388,6 +3398,10 @@ final class Gatherer {
     // --- stage 1: digging down, water, obsidian, portal
 
     /** Staircase down (descend) or a straight 2-high tunnel (strip mine); turns away from lava and bedrock. */
+    private int digTurnTick = -1000;
+    private @Nullable BlockPos dangerFeet;
+    private int dangerCount;
+
     private void doDig(ServerLevel level, boolean down) {
         if (down && this.digBlocked >= 4 && this.bot.getY() < 50.0) {
             // Water or lava on every side of the way down: tunnel away sideways for a bit, then go on down.
@@ -3421,7 +3435,10 @@ final class Gatherer {
         this.bot.getNavigation().stop();
         BlockPos feet = this.bot.blockPosition();
         if (this.eyeWentDown && this.eyeDownAt != null && this.speedrun && this.stage2Done
+                && this.bot.tickCount - this.digTurnTick > 300
                 && Math.abs(feet.getX() - this.eyeDownAt.getX()) + Math.abs(feet.getZ() - this.eyeDownAt.getZ()) > 32) {
+            // (Not right after turning away from water or lava: that way back led straight into the
+            // same water again, every tick, for an hour.)
             // Wandered off: the stronghold is under the spot where the eye went down - back there.
             int dx = this.eyeDownAt.getX() - feet.getX();
             int dz = this.eyeDownAt.getZ() - feet.getZ();
@@ -3489,6 +3506,19 @@ final class Gatherer {
                 }
                 this.digDir = this.bot.getRandom().nextBoolean() ? this.digDir.getClockWise() : this.digDir.getCounterClockWise();
                 this.digBlocked++;
+                this.digTurnTick = this.bot.tickCount;
+                // Back at the same spot of danger again and again (it broke the block it had put into
+                // the water, and the water came back): away from here sideways for a while.
+                if (feet.equals(this.dangerFeet)) {
+                    if (++this.dangerCount >= 3) {
+                        this.dangerCount = 0;
+                        this.sidewaysTicks = 300;
+                        this.digBlocked = 0;
+                    }
+                } else {
+                    this.dangerFeet = feet.immutable();
+                    this.dangerCount = 1;
+                }
                 this.bot.tellOwner("§7Gefahr voraus – ich grabe in eine andere Richtung.", false);
                 return;
             }
@@ -3521,6 +3551,19 @@ final class Gatherer {
                 this.stopBreaking();
                 this.digDir = this.bot.getRandom().nextBoolean() ? this.digDir.getClockWise() : this.digDir.getCounterClockWise();
                 this.digBlocked++;
+                this.digTurnTick = this.bot.tickCount;
+                // Back at the same spot of danger again and again (it broke the block it had put into
+                // the water, and the water came back): away from here sideways for a while.
+                if (feet.equals(this.dangerFeet)) {
+                    if (++this.dangerCount >= 3) {
+                        this.dangerCount = 0;
+                        this.sidewaysTicks = 300;
+                        this.digBlocked = 0;
+                    }
+                } else {
+                    this.dangerFeet = feet.immutable();
+                    this.dangerCount = 1;
+                }
                 this.step = null;
                 return;
             }
@@ -3546,6 +3589,19 @@ final class Gatherer {
                 this.stopBreaking();
                 this.digDir = this.bot.getRandom().nextBoolean() ? this.digDir.getClockWise() : this.digDir.getCounterClockWise();
                 this.digBlocked++;
+                this.digTurnTick = this.bot.tickCount;
+                // Back at the same spot of danger again and again (it broke the block it had put into
+                // the water, and the water came back): away from here sideways for a while.
+                if (feet.equals(this.dangerFeet)) {
+                    if (++this.dangerCount >= 3) {
+                        this.dangerCount = 0;
+                        this.sidewaysTicks = 300;
+                        this.digBlocked = 0;
+                    }
+                } else {
+                    this.dangerFeet = feet.immutable();
+                    this.dangerCount = 1;
+                }
                 this.step = null;
                 return;
             }
