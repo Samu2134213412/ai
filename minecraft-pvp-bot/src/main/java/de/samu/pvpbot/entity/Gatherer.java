@@ -734,7 +734,11 @@ final class Gatherer {
                     }
                 }
             }
-            if (picks == 1 && pick.isDamageableItem() && pick.getDamageValue() > pick.getMaxDamage() * 0.75) {
+            // (With no wood left for the next one, down in the overworld mine: earlier - the way up for
+            // wood is long, and with the pickaxe broken on the way it was dug by hand.)
+            boolean noWood = kit.count(Res.STICK.match) < 2 && kit.count(Res.PLANKS.match) < 2 && kit.count(Res.LOG.match) == 0
+                    && !this.inNether() && this.underground() && this.bot.getY() < 40.0;
+            if (picks == 1 && pick.isDamageableItem() && pick.getDamageValue() > pick.getMaxDamage() * (noWood ? 0.45 : 0.75)) {
                 // Worn: the next one now, while there is still a pickaxe to get the stuff with.
                 // (In the nether: from the iron it carries if it can; otherwise stone, and with no
                 // stone to hand wood - not off searching the nether for stone, up onto its roof.)
@@ -3099,7 +3103,10 @@ final class Gatherer {
             case Descend d -> {
                 if (!this.underground() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
                     this.stairTop = this.bot.blockPosition(); // (the way back up: its own staircase)
-                    this.stairTrail.clear();
+                    // (A new staircase - not the same one passing a cave open to the sky.)
+                    if (!this.stairTrail.isEmpty() && !this.stairTrail.get(this.stairTrail.size() - 1).closerThan(this.bot.blockPosition(), 6.0)) {
+                        this.stairTrail.clear();
+                    }
                 }
                 BlockPos feet = this.bot.blockPosition();
                 if (this.bot.onGround() && (this.stairTrail.isEmpty() || !this.stairTrail.get(this.stairTrail.size() - 1).equals(feet))) {

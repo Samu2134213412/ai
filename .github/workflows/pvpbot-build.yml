@@ -28,6 +28,8 @@ jobs:
           echo "eula=true" > run/eula.txt
           printf 'online-mode=false\nlevel-type=minecraft\\:flat\npause-when-empty-seconds=100000\ndifficulty=normal\nspawn-protection=0\ngenerate-structures=false\nview-distance=4\nsimulation-distance=6\n' > run/server.properties
           timeout 2400 ./gradlew --no-daemon runServer -Pselftest > selftest.log 2>&1 || true
+          # (Gradle failed before the game even started - a download hiccup: say why, then once more.)
+          if ! grep -q "\[SELFTEST\]" selftest.log; then echo "== no game output, gradle said:"; tail -25 selftest.log; timeout 2400 ./gradlew --no-daemon runServer -Pselftest > selftest.log 2>&1 || true; fi
           grep -E "SELFTEST|Exception|ERROR|FATAL|at de\.samu" selftest.log | head -1500
           echo "--- gespeichertes Gedaechtnis ---"; cat run/config/pvpbot-memory.json || true
           grep -q "\[SELFTEST\] DONE" selftest.log
@@ -68,6 +70,8 @@ jobs:
             rm -rf run/world
             printf 'online-mode=false\nlevel-type=minecraft\\:normal\nlevel-seed=pvpbot-${{ github.run_number }}-'"$try"'\npause-when-empty-seconds=100000\ndifficulty=normal\nspawn-protection=0\ngenerate-structures=true\nview-distance=4\nsimulation-distance=6\n' > run/server.properties
             timeout 5400 ./gradlew --no-daemon runServer -Pselftest -Pstagetest=${{ matrix.stage }} > stage.log 2>&1 || true
+            # (Gradle failed before the game even started - a download hiccup: say why, then once more.)
+            if ! grep -q "\[SELFTEST\]" stage.log; then echo "== no game output, gradle said:"; tail -25 stage.log; timeout 5400 ./gradlew --no-daemon runServer -Pselftest -Pstagetest=${{ matrix.stage }} > stage.log 2>&1 || true; fi
             echo "===== try $try (seed pvpbot-${{ github.run_number }}-$try): $(grep -oE '\[SELFTEST\] (PASS|FAIL).*' stage.log | head -1)"
             grep -E "bot took|bot is now|WATCHDOG|bot gone|lava:|retreat" stage.log | tail -16 || true
             grep -qE '\[SELFTEST\] FAIL.*botAlive=false' stage.log || break
@@ -124,6 +128,8 @@ jobs:
             rm -rf run/world
             printf 'online-mode=false\nlevel-type=minecraft\\:normal\nlevel-seed=pvpbot-full-${{ github.run_number }}-'"$try"'\npause-when-empty-seconds=100000\ndifficulty=normal\nspawn-protection=0\ngenerate-structures=true\nview-distance=4\nsimulation-distance=6\n' > run/server.properties
             timeout 10800 ./gradlew --no-daemon runServer -Pselftest -Pstagetest=voll > full-$try.log 2>&1 || true
+            # (Gradle failed before the game even started - a download hiccup: say why, then once more.)
+            if ! grep -q "\[SELFTEST\]" full-$try.log; then echo "== no game output, gradle said:"; tail -25 full-$try.log; timeout 10800 ./gradlew --no-daemon runServer -Pselftest -Pstagetest=voll > full-$try.log 2>&1 || true; fi
             echo "===== try $try (seed pvpbot-full-${{ github.run_number }}-$try, $((SECONDS/60)) min so far): $(grep -oE '\[SELFTEST\] (PASS|FAIL).*' full-$try.log | head -1)"
             grep -E "MILESTONE|STUCK|UNSTUCK|FULL RUN|bot gone" full-$try.log | sed 's/^.*\[SELFTEST\] *//' || true
             cp full-$try.log full.log
@@ -176,6 +182,8 @@ jobs:
           echo "eula=true" > run/eula.txt
           printf 'online-mode=false\nlevel-type=minecraft\\:flat\npause-when-empty-seconds=100000\ndifficulty=normal\nspawn-protection=0\ngenerate-structures=false\nview-distance=4\nsimulation-distance=6\n' > run/server.properties
           timeout 5400 ./gradlew --no-daemon runServer -Pselftest -Pstagetest=parcours > parcours.log 2>&1 || true
+          # (Gradle failed before the game even started - a download hiccup: say why, then once more.)
+          if ! grep -q "\[SELFTEST\]" parcours.log; then echo "== no game output, gradle said:"; tail -25 parcours.log; timeout 5400 ./gradlew --no-daemon runServer -Pselftest -Pstagetest=parcours > parcours.log 2>&1 || true; fi
           grep -E "SELFTEST|Exception|FATAL|at de\.samu" parcours.log | grep -v "  hit " | grep -vE "\] t= *[0-9]+s bot hp" | grep -E "=====|parcours:|WATCHDOG|HARD UNSTUCK|bot took|bot gone|gather: |LEARN|PASS|FAIL|Exception|at de\.samu|explore:|dig:|kit:|tunnel|stuck|gatherer tick|springe|baue mich" | tail -1500 || true
           echo "===== RESULT ====="
           grep -E "\[SELFTEST\] (PASS|FAIL)" parcours.log || true
