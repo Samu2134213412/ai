@@ -744,7 +744,10 @@ final class Gatherer {
                 // stone to hand wood - not off searching the nether for stone, up onto its roof.)
                 Item spare = this.inNether() ? (ingots >= 3 ? Items.IRON_PICKAXE
                         : kit.count(Res.COBBLE.match) >= 3 ? Items.STONE_PICKAXE : Items.WOODEN_PICKAXE)
-                        : pick.is(Items.DIAMOND_PICKAXE) || pick.is(Items.NETHERITE_PICKAXE) ? Items.IRON_PICKAXE
+                        // (Iron only when the ingots are already there: mining and smelting ore for
+                        // every new one cost the stronghold search half its time - stone does too.)
+                        : (pick.is(Items.DIAMOND_PICKAXE) || pick.is(Items.NETHERITE_PICKAXE) || pick.is(Items.IRON_PICKAXE))
+                                ? (ingots >= 3 || kit.count(Res.COBBLE.match) < 3 ? Items.IRON_PICKAXE : Items.STONE_PICKAXE)
                         : pick.is(Items.GOLDEN_PICKAXE) ? Items.STONE_PICKAXE
                         // (Iron it carries beyond what flint and steel and a bucket still need: an
                         // iron one lasts twice as long as stone - fewer trips for sticks.)
