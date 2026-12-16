@@ -2025,7 +2025,8 @@ final class Gatherer {
         this.resolvingDigPick = true;
         try {
             int ingots = this.kit().count(st -> st.is(Items.IRON_INGOT));
-            Item want = ingots >= 3 ? Items.IRON_PICKAXE : Items.STONE_PICKAXE;
+            // (Iron only from what is left over beyond buckets and flint and steel.)
+            Item want = ingots >= 6 ? Items.IRON_PICKAXE : Items.STONE_PICKAXE;
             if (this.needPickaxe(Items.STONE_PICKAXE, 0) == null) {
                 return null;
             }
@@ -2819,7 +2820,7 @@ final class Gatherer {
         // in the mine with a broken pickaxe and the way up to dig by hand.
         // (Deep down, where coal is rare, burning it still beats the long way up for coal or logs.)
         if (this.bot.getY() > 0.0 || !this.underground()) {
-            keep += 6;
+            keep += 2;
         }
         return Math.max(0, wood - keep);
     }
