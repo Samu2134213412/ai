@@ -2884,7 +2884,8 @@ final class Gatherer {
                 if (pick != null) {
                     return pick;
                 }
-                return this.bot.getY() > 20.0 ? new Descend() : new StripMine();
+                // (Already below y 0: on down to the usual level instead of climbing back.)
+                return this.bot.getY() > 20.0 ? new Descend() : this.bot.getY() > 0.0 ? new StripMine() : this.deepStep();
             }
         }
         return this.nearest(ore) != null ? new Mine(ore) : new Explore(ore.label);
@@ -3047,6 +3048,16 @@ final class Gatherer {
             // otherwise a tunnel towards the target.)
             case Explore explore -> this.doExplore();
             case ClimbUp up -> {
+                // Its own staircase from the way down, step by step back up: no digging at all (with
+                // a broken pickaxe, digging up by hand took an hour).
+                BlockPos stair = this.bot.tickCount > this.stairTrailGiveUp ? this.stairTrailStep() : null;
+                if (stair != null && this.bot.getNavigation().moveTo(stair.getX() + 0.5, stair.getY(), stair.getZ() + 0.5, 1.1)) {
+                    if (this.noProgress()) {
+                        this.stairTrailGiveUp = this.bot.tickCount + 600; // (blocked: the usual way for a while)
+                    }
+                    this.step = null;
+                    return;
+                }
                 // A way out on foot first (a cave mouth, the edge of an overhang); dig only without one.
                 if (this.skyExit == null || this.bot.tickCount - this.skyExitTick > 200) {
                     this.skyExit = this.findSkyExit(level);
@@ -3079,6 +3090,14 @@ final class Gatherer {
             case Descend d -> {
                 if (!this.underground() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
                     this.stairTop = this.bot.blockPosition(); // (the way back up: its own staircase)
+                    this.stairTrail.clear();
+                }
+                BlockPos feet = this.bot.blockPosition();
+                if (this.bot.onGround() && (this.stairTrail.isEmpty() || !this.stairTrail.get(this.stairTrail.size() - 1).equals(feet))) {
+                    this.stairTrail.add(feet.immutable());
+                    if (this.stairTrail.size() > 600) {
+                        this.stairTrail.remove(0);
+                    }
                 }
                 this.doDig(level, true);
             }
@@ -3288,6 +3307,31 @@ final class Gatherer {
 
     private @Nullable BlockPos skyExit;
     private @Nullable BlockPos stairTop;
+    /** Where it stood on the way down its staircase, top first: the way back up. */
+    private final List<BlockPos> stairTrail = new ArrayList<>();
+    private int stairTrailGiveUp;
+
+    /** The next point up its own staircase (a few steps above the one nearest to it), or null. */
+    private @Nullable BlockPos stairTrailStep() {
+        if (this.stairTrail.size() < 4 || this.level().dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return null;
+        }
+        BlockPos here = this.bot.blockPosition();
+        int best = -1;
+        double bestDist = 40.0 * 40.0;
+        for (int i = 0; i < this.stairTrail.size(); i++) {
+            double d = this.stairTrail.get(i).distSqr(here);
+            if (d < bestDist) {
+                best = i;
+                bestDist = d;
+            }
+        }
+        if (best < 0 || best == 0 && bestDist <= 2 * 2) {
+            return null; // (not near it, or at its top already)
+        }
+        // On it: a few steps further up. Off it (in a tunnel from its foot): to the staircase first.
+        return this.stairTrail.get(bestDist <= 3 * 3 ? Math.max(0, best - 8) : best);
+    }
     private int skyExitTick;
 
     /** Open sky within reach at about this height (a cave mouth, the edge of an overhang). */
