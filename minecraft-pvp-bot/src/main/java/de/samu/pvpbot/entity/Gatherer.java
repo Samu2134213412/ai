@@ -3056,7 +3056,9 @@ final class Gatherer {
             case ClimbUp up -> {
                 // Its own staircase from the way down, step by step back up: no digging at all (with
                 // a broken pickaxe, digging up by hand took an hour).
-                BlockPos stair = this.bot.tickCount > this.stairTrailGiveUp ? this.stairTrailStep() : null;
+                // (Only for the way all the way up - not when the stronghold is to be looked for a few
+                // blocks higher: the staircase took it up to the surface past it.)
+                BlockPos stair = this.bot.tickCount > this.stairTrailGiveUp && !up.reason().startsWith("Festung") ? this.stairTrailStep() : null;
                 if (stair != null && this.bot.getNavigation().moveTo(stair.getX() + 0.5, stair.getY(), stair.getZ() + 0.5, 1.1)) {
                     if (this.noProgress()) {
                         this.stairTrailGiveUp = this.bot.tickCount + 600; // (blocked: the usual way for a while)
