@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Ballons für Kindergeburtstage</title>
+<meta name="claude:search" content="Website für Ballonfiguren auf Kindergeburtstagen. Zeigt acht gezeichnete Ballonfiguren, die beim Antippen die Farbe wechseln, dazu Ablauf, Vorstellung und Kontakt. Sonnengelb, Himbeerrot und Türkis mit großem Ballonhund.">
+<meta name="description" content="Ballonfiguren für Kindergeburtstage: Hund, Schwert, Blume und mehr, direkt vor den Kindern geknotet.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Fredoka;src:url(fredoka.woff2) format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:Nunito;src:url(nunito.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{color-scheme:light;--sun:#ffc930;--sunny:#ffdc70;--berry:#d92662;--teal:#0b8f94;--ink:#40122f;--white:#fff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--sun);color:var(--ink);font:500 17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.4vw,52px)}h2{font-size:clamp(32px,4.4vw,44px)}h3{font-size:23px}
+p{margin:0;max-width:60ch}
+.band{padding:clamp(48px,7vw,88px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:12px}
+.go{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:26px;background:var(--berry);color:#fff;font:600 18px Fredoka,sans-serif;text-decoration:none}
+.go:hover{background:#b81a50}
+
+header{position:relative;overflow:hidden}
+#flags{position:absolute;top:0;left:50%;width:max(100%,900px);transform:translateX(-50%);height:auto;display:block}
+nav{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:0 28px;padding:clamp(92px,12.5vw,150px) 16px 0;font:500 17px Fredoka,sans-serif}
+nav a{min-height:44px;display:flex;align-items:center;text-decoration:none}nav a:hover{text-decoration:underline}
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;gap:24px;max-width:1240px;margin:auto;padding:0 max(5vw,16px)}
+.hero p{font-size:19px;margin:18px 0 26px;max-width:36ch}
+.hero svg{width:100%;display:block}
+.floor{display:block;width:100%;height:clamp(40px,7vw,90px);margin-top:-6%;position:relative}
+
+#figuren{background:var(--berry);color:#fff;padding-top:24px}
+#figuren p{margin-top:12px}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:34px}
+#grid button{border:0;border-radius:28px;background:var(--bg);color:var(--ink);padding:14px 10px 16px;font:600 20px Fredoka,sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#grid button:focus-visible{outline-color:#fff}
+#grid svg{display:block;width:100%;max-width:210px;margin:0 auto 6px;overflow:visible}
+#grid button:hover svg{transform:rotate(-3deg)}
+.pop svg{animation:pop .45s}
+@keyframes pop{30%{transform:scale(1.1,.9)}60%{transform:scale(.94,1.07)}}
+
+#ablauf{background:#fff}
+ol{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+li svg{width:112px;height:112px;display:block;margin-bottom:14px;overflow:visible}
+li p{margin-top:8px}
+
+#ich{background:var(--teal);color:#fff}
+#ich .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:clamp(24px,6vw,80px);align-items:center}
+#ich svg{width:100%;max-width:400px;margin:auto;display:block}
+#ich p{margin-top:16px;font-size:18px}
+#kontakt .go{margin-top:0}
+#kontakt dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:30px 0 0}
+#kontakt dl div{background:#fff;border-radius:28px;padding:22px 26px}
+dt{font:600 20px Fredoka,sans-serif}dd{margin:4px 0 0}
+#kontakt p{margin-top:12px}
+footer{background:var(--ink);color:#fff;padding:26px max(5vw,16px);font-size:15px}
+footer .in{display:flex;flex-wrap:wrap;gap:6px 28px;justify-content:space-between}
+#x{position:fixed;inset:0;z-index:9;overflow:hidden auto;overscroll-behavior:contain}
+#x[hidden]{display:none}
+@media(max-width:860px){#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:640px){.hero,#ich .in,ol,#kontakt dl{grid-template-columns:minmax(0,1fr)}.hero{padding-top:8px}.hero svg{max-width:400px;margin:auto}nav{gap:0 20px}#ich svg{max-width:260px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<div id="page">
+<header>
+<svg id="flags" viewBox="0 0 1200 130" aria-hidden="true"></svg>
+<nav aria-label="Hauptmenü"><a href="#figuren">Figuren</a><a href="#ablauf">Ablauf</a><a href="#ich">Über mich</a><a href="#kontakt">Kontakt</a></nav>
+<div class="hero"><div><h1>Ballonfiguren für euren Kindergeburtstag</h1>
+<p>Ich komme zu euch und knote Hunde, Schwerter und Blumen, direkt vor den Augen der Kinder.</p>
+<a class="go" href="#kontakt">Geburtstag anfragen</a></div>
+<svg id="dog" viewBox="0 0 560 470" role="img" aria-label="Großer pinker Ballonhund mit Partyhut und bunten Luftballons"></svg></div>
+<svg class="floor" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50Q300-20 640 28T1200 22V91H0Z" fill="#d92662"/></svg>
+</header>
+<main>
+<section id="figuren" class="band"><div class="in"><h2>Welche Figur darf es sein?</h2><p>Tippt eine Figur an, dann wechselt sie die Farbe.</p><div id="grid"></div></div></section>
+<section id="ablauf" class="band"><div class="in"><h2>So läuft es ab</h2><ol>
+<li><svg id="s1" viewBox="0 0 200 200" aria-hidden="true"></svg><h3>Ihr meldet euch</h3><p>Sagt mir Datum, Ort und wie viele Kinder kommen.</p></li>
+<li><svg id="s2" viewBox="0 0 200 200" aria-hidden="true"></svg><h3>Ich komme vorbei</h3><p>Ballons und Pumpe bringe ich mit.</p></li>
+<li><svg id="s3" viewBox="0 0 200 200" aria-hidden="true"></svg><h3>Jedes Kind sucht aus</h3><p>Figur und Farbe wählen, zuschauen, mitnehmen.</p></li>
+</ol></div></section>
+<section id="ich" class="band"><div class="in"><svg id="bunch" viewBox="0 0 400 400" aria-hidden="true"></svg><div><h2>Hallo, ich mache die Ballons!</h2><p>Hier erzähle ich bald, wer ich bin, wie ich zu den Ballons gekommen bin und was mir an Kindergeburtstagen am meisten Spaß macht.</p></div></div></section>
+<section id="kontakt" class="band"><div class="in"><h2>Feiert ihr bald?</h2><p>Schreibt mir oder ruft an, am besten gleich mit eurem Wunschtermin.</p>
+<dl><div><dt>E-Mail</dt><dd>Adresse folgt</dd></div><div><dt>Telefon</dt><dd>Nummer folgt</dd></div></dl></div></section>
+</main>
+<footer><div class="in"><span>Ballons für Kindergeburtstage</span><span>Entwurf: Texte, Kontakt, Impressum und Datenschutz folgen</span></div></footer>
+</div>
+<div id="x" hidden></div>
+<script src="figuren.js"></script><script src="extra.js"></script><script src="app.js"></script>
+</body></html>

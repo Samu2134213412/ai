@@ -1,0 +1,21 @@
+// Zeichnet Ballonfiguren als SVG. C = Farbe, D = Schattenfarbe (kommen per CSS-Variable).
+const C='var(--c)',D='var(--d)';
+const tube=(d,w,c=C,k=D)=>`<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${k}" stroke-width="${w}"/><path d="${d}" stroke="${c}" stroke-width="${w*.78}" transform="translate(${-w*.07} ${-w*.09})"/><path d="${d}" stroke="#fff" stroke-opacity=".5" stroke-width="${w*.15}" transform="translate(${-w*.2} ${-w*.2})"/></g>`;
+// Ballonstück zwischen zwei Knoten
+const seg=(x,y,X,Y,w,c,k)=>{const l=Math.hypot(X-x,Y-y),i=Math.min(w*.44,l/2-.1),a=(X-x)/l*i,b=(Y-y)/l*i;return tube(`M${x+a} ${y+b}L${X-a} ${Y-b}`,w,c,k)};
+const ball=(x,y,r,c=C,k=D)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${k}"/><circle cx="${x-r*.09}" cy="${y-r*.1}" r="${r*.86}" fill="${c}"/><ellipse cx="${x-r*.38}" cy="${y-r*.42}" rx="${r*.2}" ry="${r*.13}" fill="#fff" opacity=".7" transform="rotate(-40 ${x-r*.38} ${y-r*.42})"/>`;
+const eye=(x,y,r=3.6)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#40122f"/><circle cx="${x-r*.3}" cy="${y-r*.35}" r="${r*.32}" fill="#fff"/>`;
+// Runder Luftballon mit Schnur
+const luft=(x,y,r,c,k,to='')=>`${to&&`<path d="M${x} ${y+r*1.2}${to}" fill="none" stroke="#40122f" stroke-width="2"/>`}<path d="M${x-7} ${y+r*1.3}L${x} ${y+r*1.08}L${x+7} ${y+r*1.3}Z" fill="${k}"/><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*1.16}" fill="${k}"/><ellipse cx="${x-r*.07}" cy="${y-r*.07}" rx="${r*.89}" ry="${r*1.05}" fill="${c}"/><ellipse cx="${x-r*.4}" cy="${y-r*.52}" rx="${r*.13}" ry="${r*.27}" fill="#fff" opacity=".65" transform="rotate(32 ${x-r*.4} ${y-r*.52})"/>`;
+
+const FIG={
+hund:['Hund',()=>seg(142,110,156,172,19)+seg(84,114,96,174,19)+seg(142,110,174,60,14)+seg(142,110,130,174,19)+seg(84,112,143,110,27)+seg(84,114,70,174,19)+seg(72,72,86,113,21)+seg(72,72,90,28,19)+seg(24,80,72,72,22)+seg(72,72,60,27,19)+ball(25,79,6,'#40122f','#40122f')+eye(56,71)],
+schwert:['Schwert',()=>`<g transform="rotate(28 100 100)">${seg(100,124,100,6,23)}${tube('M100 128C70 96 44 112 50 128S76 152 100 128',15)}${tube('M100 128C130 96 156 112 150 128S124 152 100 128',15)}${seg(100,126,100,194,22)}</g>`],
+blume:['Blume',()=>tube('M100 80Q108 140 98 190',11,'#3fae5a','#23803f')+tube('M101 160C130 122 158 134 146 150S116 166 101 160',10,'#3fae5a','#23803f')+[0,60,120,180,240,300].map(a=>{const r=(a-90)*Math.PI/180;return seg(100+10*Math.cos(r),72+10*Math.sin(r),100+64*Math.cos(r),72+64*Math.sin(r),35)}).join('')+ball(100,72,19,'#ffd24a','#e09a10')],
+giraffe:['Giraffe',()=>seg(142,118,154,186,16)+seg(96,120,108,186,16)+seg(142,118,166,94,9)+seg(142,118,130,186,16)+seg(96,119,143,118,25)+seg(96,120,84,186,16)+seg(74,34,97,121,20)+seg(74,34,87,6,10)+seg(32,42,75,35,20)+seg(74,34,63,6,10)+eye(60,35)+[[80,60],[87,84],[90,104],[112,114],[130,120],[118,124]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.6" fill="#40122f" opacity=".45"/>`).join('')],
+maus:['Maus',()=>tube('M150 124C186 130 192 92 166 84S150 52 178 48',8)+seg(140,130,146,164,17)+seg(92,128,98,164,17)+seg(88,124,152,124,42)+seg(132,130,128,166,17)+seg(84,128,80,166,17)+ball(96,78,20)+seg(34,112,90,108,33)+ball(68,76,21)+ball(34,111,7,'#40122f','#40122f')+eye(59,102,4.2)+`<path d="M44 116L18 122M46 120L24 134" stroke="#40122f" stroke-width="2" stroke-linecap="round"/>`],
+krone:['Krone',()=>[[42,136,28,72],[71,142,64,82],[100,144,100,58],[129,142,136,82],[158,136,172,72]].map(([a,b,c,d],i)=>seg(a,b,c,d,17)+ball(c,d-9,i%2?10:13,'#ffd24a','#e09a10')).join('')+seg(30,136,76,150,24)+seg(76,150,124,150,24)+seg(124,150,170,136,24)],
+herz:['Herz',()=>tube('M100 170C62 142 22 108 28 70S84 32 100 72',25)+tube('M100 170C138 142 178 108 172 70S116 32 100 72',25)+ball(100,172,9)],
+raupe:['Raupe',()=>seg(38,72,24,34,7)+seg(56,68,64,30,7)+ball(23,32,7)+ball(65,28,7)+[[176,128,15],[154,142,19],[126,136,22],[98,146,23],[72,128,24]].map(([x,y,r],i)=>ball(x,y,r,i%2?'#ffd24a':C,i%2?'#e09a10':D)).join('')+ball(48,92,31)+eye(37,88,4.6)+eye(55,88,4.6)+'<path d="M38 102Q46 111 55 102" fill="none" stroke="#40122f" stroke-width="3" stroke-linecap="round"/>']
+};
+const FARBEN=[['#f2407d','#b81a50'],['#18a9ae','#0a7378'],['#ff8a2b','#cf5c08'],['#8a5bd6','#5f34a6'],['#3f8df0','#1f62bb'],['#ee3e3e','#ae1f27']];
