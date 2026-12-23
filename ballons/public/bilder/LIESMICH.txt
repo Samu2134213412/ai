@@ -1,0 +1,3 @@
+Fotos hier ablegen, dann erscheinen sie von selbst auf der Seite:
+titel.jpg  ich.jpg  hund.jpg  schwert.jpg  blume.jpg  giraffe.jpg  maus.jpg  krone.jpg  herz.jpg  raupe.jpg
+Etwa 1600 Pixel breit reicht.
